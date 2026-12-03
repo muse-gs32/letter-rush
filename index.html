@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Letter Rush — 90-Second Anagram Blitz</title>
+<style>
+  :root{
+    --bg1:#1a1033; --bg2:#2d1b4e; --accent:#ffb703; --accent2:#fb8500;
+    --green:#06d6a0; --red:#ef476f; --blue:#4cc9f0; --tile:#fff8e7;
+    --ink:#241a12; --muted:#b8a9d9;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  body{
+    margin:0; min-height:100vh; font-family:"Trebuchet MS","Segoe UI",Verdana,sans-serif;
+    background:radial-gradient(1200px 600px at 50% -10%, #4a2a7a 0%, var(--bg1) 55%, #12081f 100%);
+    color:#fff; display:flex; flex-direction:column; align-items:center; padding:14px 12px 30px;
+  }
+  .wrap{width:100%; max-width:620px;}
+  header{text-align:center; margin:4px 0 10px;}
+  h1{margin:0; font-size:clamp(30px,7vw,46px); letter-spacing:2px; line-height:1;
+     background:linear-gradient(90deg,#ffd60a,#fb8500,#ff5d8f,#4cc9f0);
+     -webkit-background-clip:text; background-clip:text; color:transparent;
+     text-shadow:0 2px 18px rgba(255,183,3,.25);}
+  .tag{color:var(--muted); font-size:14px; margin-top:4px;}
+  .stats{display:flex; gap:8px; margin:12px 0;}
+  .stat{flex:1; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.14);
+    border-radius:12px; padding:8px 4px; text-align:center;}
+  .stat .lbl{font-size:11px; text-transform:uppercase; letter-spacing:1px; color:var(--muted);}
+  .stat .val{font-size:24px; font-weight:900; line-height:1.1;}
+  #timeVal.low{color:var(--red); animation:pulse .5s infinite alternate;}
+  @keyframes pulse{from{transform:scale(1);}to{transform:scale(1.15);}}
+  .bar{height:10px; background:rgba(255,255,255,.12); border-radius:99px; overflow:hidden; margin:0 0 14px;}
+  #timeBar{height:100%; width:100%; background:linear-gradient(90deg,var(--green),#ffd60a,#ef476f);
+    background-size:620px 100%; background-position:right; transition:width .95s linear;}
+  .rack-label,.found-label{font-size:12px; letter-spacing:2px; text-transform:uppercase; color:var(--muted); margin:10px 0 6px;}
+  #rack{display:flex; gap:8px; justify-content:center; min-height:64px;}
+  .tile{
+    width:56px; height:60px; border-radius:12px; background:linear-gradient(180deg,#fffdf4,#ffe9a8);
+    color:var(--ink); font-size:32px; font-weight:900; display:flex; align-items:center; justify-content:center;
+    cursor:pointer; user-select:none; border-bottom:4px solid #d9a441;
+    box-shadow:0 4px 10px rgba(0,0,0,.35); transition:transform .08s, opacity .15s;
+  }
+  .tile:hover{transform:translateY(-3px);}
+  .tile.used{opacity:.25; transform:scale(.92); pointer-events:none;}
+  .tile.pop{animation:pop .18s ease;}
+  @keyframes pop{50%{transform:scale(1.18) rotate(-3deg);}}
+  #wordBox{
+    min-height:64px; margin:14px 0 6px; padding:10px; border:2px dashed rgba(255,255,255,.35);
+    border-radius:14px; display:flex; gap:6px; justify-content:center; align-items:center; flex-wrap:wrap;
+    font-size:30px; font-weight:900; letter-spacing:2px; background:rgba(0,0,0,.18);
+  }
+  #wordBox.empty{color:var(--muted); font-size:16px; font-weight:400; letter-spacing:0;}
+  #wordBox.shake{animation:shake .35s;}
+  @keyframes shake{20%,60%{transform:translateX(-7px);}40%,80%{transform:translateX(7px);}}
+  #wordBox.good{animation:goodflash .4s;}
+  @keyframes goodflash{0%{background:rgba(6,214,160,.5);}100%{background:rgba(0,0,0,.18);}}
+  #msg{min-height:22px; text-align:center; font-size:15px; font-weight:700; margin:2px 0 8px;}
+  #msg.ok{color:var(--green);} #msg.bad{color:var(--red);} #msg.info{color:var(--blue);}
+  .btns{display:flex; gap:8px; flex-wrap:wrap; justify-content:center;}
+  button{
+    font-family:inherit; font-size:16px; font-weight:800; border:none; border-radius:12px;
+    padding:12px 18px; cursor:pointer; color:#241a12; background:var(--tile);
+    box-shadow:0 3px 0 rgba(0,0,0,.35); transition:transform .07s, filter .15s;
+  }
+  button:hover{filter:brightness(1.07);} button:active{transform:translateY(2px); box-shadow:none;}
+  button:disabled{opacity:.45; cursor:not-allowed;}
+  #submitBtn{background:linear-gradient(180deg,#80ed99,#06d6a0); color:#063;}
+  #hintBtn{background:linear-gradient(180deg,#90e0ef,#4cc9f0);}
+  .kbd-hint{text-align:center; color:var(--muted); font-size:12px; margin-top:10px;}
+  #found{display:flex; flex-wrap:wrap; gap:6px; min-height:30px;}
+  .found-word{background:rgba(6,214,160,.18); border:1px solid rgba(6,214,160,.55); color:#b7ffe9;
+    padding:4px 10px; border-radius:99px; font-weight:700; font-size:14px;}
+  .found-word.bingo{background:rgba(255,183,3,.25); border-color:var(--accent); color:#ffe9a8;}
+  .overlay{
+    position:fixed; inset:0; background:rgba(10,4,24,.82); backdrop-filter:blur(4px);
+    display:flex; align-items:center; justify-content:center; z-index:10; padding:16px;
+  }
+  .overlay.hidden{display:none;}
+  .card{background:linear-gradient(180deg,#2d1b4e,#1a1033); border:1px solid rgba(255,255,255,.2);
+    border-radius:20px; padding:26px 24px; max-width:480px; width:100%; text-align:center;
+    box-shadow:0 20px 60px rgba(0,0,0,.6);}
+  .card h2{margin:0 0 8px; font-size:30px;}
+  .card p{color:#d9cdf0; line-height:1.55; font-size:15px; margin:8px 0;}
+  .card .big{font-size:52px; font-weight:900; color:var(--accent); margin:6px 0;}
+  .card .row{display:flex; gap:8px; justify-content:center; margin:10px 0; flex-wrap:wrap;}
+  .card .pill{background:rgba(255,255,255,.1); border-radius:10px; padding:8px 12px; font-size:14px;}
+  .card .pill b{display:block; font-size:20px;}
+  .card button{margin-top:12px; font-size:18px; padding:14px 26px;
+    background:linear-gradient(180deg,#ffd60a,#fb8500); color:#3d2200;}
+  .rules{text-align:left; font-size:14px;}
+  .rules li{margin:5px 0;}
+  #floatLayer{position:fixed; inset:0; pointer-events:none; overflow:hidden; z-index:5;}
+  .float{position:absolute; font-weight:900; font-size:26px; color:var(--green);
+    text-shadow:0 2px 8px rgba(0,0,0,.6); animation:rise 1.1s ease-out forwards;}
+  .float.gold{color:var(--accent);}
+  @keyframes rise{0%{opacity:0; transform:translateY(8px) scale(.8);}15%{opacity:1;}
+    100%{opacity:0; transform:translateY(-70px) scale(1.15);}}
+  footer{text-align:center; color:var(--muted); font-size:12px; margin-top:18px;}
+  @media (max-width:420px){ .tile{width:44px; height:50px; font-size:26px;} #wordBox{font-size:24px;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>LETTER RUSH</h1>
+    <div class="tag">90-second anagram blitz &mdash; how many words can you wring from 7 letters?</div>
+  </header>
+
+  <div class="stats">
+    <div class="stat"><div class="lbl">Score</div><div class="val" id="scoreVal">0</div></div>
+    <div class="stat"><div class="lbl">Time</div><div class="val" id="timeVal">90</div></div>
+    <div class="stat"><div class="lbl">Streak</div><div class="val" id="streakVal">&times;1.0</div></div>
+    <div class="stat"><div class="lbl">Best</div><div class="val" id="bestVal">0</div></div>
+  </div>
+  <div class="bar"><div id="timeBar"></div></div>
+
+  <div class="rack-label">Your letters &mdash; tap or type them</div>
+  <div id="rack"></div>
+
+  <div id="wordBox" class="empty">Type or tap letters to build a word&hellip;</div>
+  <div id="msg"></div>
+
+  <div class="btns">
+    <button id="submitBtn">Submit &#9166;</button>
+    <button id="clearBtn">Clear</button>
+    <button id="shuffleBtn">Shuffle</button>
+    <button id="hintBtn">Hint (<span id="hintCount">3</span>)</button>
+    <button id="soundBtn" title="Toggle sound">&#128266;</button>
+  </div>
+  <div class="kbd-hint">Keyboard: type letters &middot; Enter = submit &middot; Backspace = undo &middot; Esc = clear</div>
+
+  <div class="found-label">Words found (<span id="foundCount">0</span>)</div>
+  <div id="found"></div>
+
+  <footer>Letter Rush &mdash; a fresh 7 letters every bingo. No account, no ads, just words.</footer>
+</div>
+
+<div id="floatLayer"></div>
+
+<div class="overlay" id="startOverlay">
+  <div class="card">
+    <h2>&#129518; LETTER RUSH</h2>
+    <p>You get <b>7 letters</b> and <b>90 seconds</b>. Spell as many real words as you can &mdash; every word must use only your rack letters.</p>
+    <ul class="rules">
+      <li>&#9989; Longer words score more: 3 letters = 10, 4 = 20, 5 = 35, 6 = 55, 7 = 80.</li>
+      <li>&#128293; Valid words in a row build a <b>streak multiplier</b> (up to &times;2.0). One miss resets it.</li>
+      <li>&#127942; Use <b>all 7 letters</b> in one word for a BINGO: +50 bonus, +5 seconds, and a fresh rack.</li>
+      <li>&#128161; Stuck? A hint reveals the first letter of a word you haven&rsquo;t found yet (3 per game).</li>
+    </ul>
+    <p>Tap the tiles, or just type on your keyboard. Ready?</p>
+    <button id="startBtn">Start &mdash; 90 seconds!</button>
+    <p style="font-size:12px; color:var(--muted);">High score: <span id="menuHigh">0</span></p>
+  </div>
+</div>
+
+<div class="overlay hidden" id="overOverlay">
+  <div class="card">
+    <h2>Time&rsquo;s up!</h2>
+    <div class="big" id="finalScore">0</div>
+    <div class="row">
+      <div class="pill">Words<b id="finalWords">0</b></div>
+      <div class="pill">Longest<b id="finalLongest">&mdash;</b></div>
+      <div class="pill">Best word<b id="finalBest">&mdash;</b></div>
+      <div class="pill">Accuracy<b id="finalAcc">&mdash;</b></div>
+    </div>
+    <p id="verdict"></p>
+    <p id="newHigh" style="color:var(--accent); font-weight:900;"></p>
+    <button id="againBtn">Play again</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ------------------------------------------------------------------
+   LETTER RUSH — 90-second anagram blitz.
+   Word list: common English words, 3–7 letters, curated for this game.
+   Raw strings are filtered by exact length at load, so a typo in the
+   list can never break rack generation or scoring.
+------------------------------------------------------------------ */
+const W3 = "ace act add age ago aid aim air ale all amp ant ape apt arc are arm art ash ask ate awe axe bad bag bar bat bay bed bee beg bet bid big bin bit bow box boy bud bug bun bus but buy cab can cap car cat cod cog cop cow coy cry cub cue cup cut dab dad dam day den dew did die dig dim dip dog dot dry dub due dug ear eat eel egg ego elf elk elm end era eve eye fan far fat fed fee few fig fin fir fit fix flu fly fog for fox fun fur gag gal gap gas gem get gig gin got gum gun gut guy ham has hat hay hen her hey hid him hip his hit hog hop hot how hub hue hug hut ice ill ink inn ion jam jar jaw jet job jog joy jug jut keg ken key kid kin kit lab lad lag lam lap law lay leg let lid lie lip lit log lot low mad man map mar mat may men met mix mob mom mud mug nap net new nil nod nor not now nut oak oar oat odd off oil old one opt orb ore our out owl own pad pal pan par pat paw pay pea pen per pet pie pig pin pit ply pod pop pot pry pub pun pup put rag ram ran rap rat raw ray red rib rid rig rim rip rob rod rot row rub rug rum run rut sad sag sap sat saw say sea see set sew she shy sin sip sir sit six ski sky sly sob sod son sow soy spa spy sty sub sun tab tad tag tan tap tar tea ten the tie tin tip toe ton top tot tow toy try tub tug two use van vat vet via vow war was wax way web wed wet who why win wit wok won yak yam yap yaw yep yes yet you zip zoo";
+const W4 = "able acid acre aged also area army away baby back bake ball band bank bare bark barn base bath beam bean bear beat beef been beer bell belt bend bent best bill bird bite blow blue boat body boil bold bolt bomb bond bone book boom boot bore born boss both bowl bulk burn bush busy cake calf call calm came camp cane care cart case cash cast cave cell chap chef chin chip cite city clad clam clan clap claw clay clip club clue coal coat code coil coin cold colt comb come cone cook cool cope copy cord core cork corn cost cozy crab crew crib crop crow cube cuff cull cult curb cure curl cute damp dare dark dart dash data date dawn daze dead deal dear debt deck deed deem deep deer demo dent deny desk dial dice died diet dime dine ding dirt disc dish dive dock does doll dome done doom door dose dove down drag draw drew drip drop drum duck dude duet dull dump dust duty each earl earn ease east easy edge edit eggs else emit ends epic era eve even ever evil exam exit eyes face fact fade fail fair fake fall fame fare farm fast fate fear feat feed feel feet fell felt fern file fill film find fine fire firm fish fist fists fives five flag flat flaw flea fled fleet flesh flex flew flex flip flow foam foil fold folk fond food fool foot ford fore fork form fort foul four fowl free from front frost fruit fuel full fund funk funny gain game gang gap gaps garden gas gate gave gaze gear geek gem gems gene gent gift girl give glad glam glance glass gleam glide gloom glory glove glow glue goal goat gold golf gone good gore gown grab gram grand grant grape graph grasp grass grave gray great greed green greet grey grief grin grip grit groan groom gross group grow grub grunt guard guess guest guide guilt guitar gulf gum gums gun guns gust gut guts guy guys gym habit hack hail hair half hall halo halt hand hang hard harm harp hart haste hat hats hate haul have hawk hay haze head heal heap hear heart heat heed heel held hell help hen hens herb herd here hero hers hey high hill hint hip hips hire his hit hits hobby hold hole holy home hone honk hood hook hope horn horse hose host hot hour house how howl hub huge hum human hump hunt hurt hut ice icon idea idle inch into ion iron isle itch item jacket jade jail jam jar jaw jazz jeans jerk jet job jog join joke joy judge juice jump june junk jury just keen keep kept key kick kid kill kind king kiss kit kite knee knew knit knot know lab lad lady lag lake lamb lamp land lane lap large lark lash last late laugh law lawn lay lazy lead leaf leak lean leap learn lease least leather leave led left leg lend lens lent less let lid lie life lift like limb lime line link lion lip list lit live load loan lock log lone long look loom loop loose lord lose loss lost lot loud love low luck lump lung lure lurk lush mad made magic mail main make male mall man many map march mare mark mars mart mask mass mast mat match mate math maze me mead meal mean meat meek meet melt memo men mend menu mere mess met metal meter mice mid might mild mile milk mill mind mine mint miss mist mix mode moist mold mole mom monk mood moon moor mop more morn most moth move much mud mug mule mull mum mural muse mush music must mute myth nail name nap nape narrate narrow nasty nation native nature navy near neat neck need needle negate neglect neighbor neither nerve nest net neutral never new news next nice nick night nine noble nod noise none noon nor norm north nose not note nothing notice notion novel now nude null numb nurse nut oak oar oat oath obey object oblige obtain obvious occasion occupy occur ocean odd off offer officer often oil old olive olympic on once one onion only onto open opera oppose optic option or oral orbit order organ origin other ought ounce our out outer outfit outline output outside oval oven over owe own owner pace pack pact pad page pain paint pair pale palm pan pane panic paper parade parcel parent park part party pass past path patio pattern pause pay peace peach peak pear peas peck peel peer peg pen pencil people pepper per perfect perform perhaps period permit person pet phase phone photo phrase piano pick picnic picture piece pig pigeon pile pilot pin pink pipe pitch pity place plain plan plane planet plant plastic plate play plaza please pledge plot plug plus pocket poem poet point polar police policy pond pool poor pop pope popular pork port pose post pot potato pound pour powder power praise pray prayer precise predict prefer prepare present press pretty prevent price pride priest prime prince print prior prison private prize probable problem proceed process produce profile profit program project promise prompt proof proper property propose protect proud prove provide public pull pulse pump punch pupil purchase pure purple purpose purse push put puzzle quaint quality quantity quarrel quarter queen query quest quick quiet quit quite quota quote rabbit race rack radar radio rail rain raise rally ram range rank rapid rare rate rather ratio raw ray reach read ready real realm rear reason rebel recall recent recipe reckon record red reduce refer reflect reform refuse regard region regret regular rehearse reign rein relate relax relay release relief rely remain remark remedy remember remind remote remove rent repair repeat replace reply report represent require rescue research resemble reserve reset resist resolve resort respect respond rest restore result resume retail retain retire return reveal revenue review reward rice rich ride ridge rifle right rigid ring riot ripe rise risk rival river road roar roast robe rock role roll roof room root rope rose rough round route row royal rub rude rug ruin rule rum run rural rush rust sad safe sail salad sale salt same sand sane sap sat save say scale scan scar scene scent scheme school science scope score scout scrap scream screen screw script sea seal search season seat second secret section sector secure see seed seek seem seen seize select self sell send sense sent series serve set settle seven severe sew sex shade shadow shake shall shame shape share sharp shave she shed sheep sheet shelf shell shift shine ship shirt shock shoe shoot shop shore short shot should shoulder shout show shut shy sick side sigh sight sign silent silk silly silver similar simple since sing single sink sir sister sit site six size skate sketch ski skill skin skirt sky slam sleep slice slide slight slim slip slope slow small smart smell smile smoke smooth snake snap snow so soap soccer social sock soda soft soil solar sold sole solid solve some son song soon sore sort soul sound soup sour south space spare speak special speed spell spend sphere spill spin spirit split spoke sport spot spray spread spring square squeeze stable staff stage stain stair stake stand star stare start state station stay steady steak steal steam steel steep steer stem step stick still sting stir stock stomach stone stood stop store storm story stove straight strange strap straw stream street stress stretch strict strike string strip stroke strong struggle student studio study stuff stupid style subject submit suburb such sudden suffer sugar suggest suit sum summer sun super support suppose supreme sure surface surge surprise surround survey survive suspect sustain swallow swear sweat sweep sweet swell swift swim swing switch symbol symptom system table tackle tail take tale talk tall tank tap tape target task taste tax tea teach team tear tech tell temper temple ten tend tennis tent term test text than thank that the their them then there these they thick thief thin thing think third this thorough those though thought thousand threat three throat through throw thumb thus ticket tide tie tight time tin tiny tip tire title to today toe together toilet token told tomato tomorrow ton tone tongue tonight too tool tooth top topic toss total touch tough tour toward tower town toy trace track trade traffic trail train transfer transform translate transport travel tray tread treasure treat tree trend trial tribe trick tried trip troops trouble truck true trust truth try tube tune tunnel turn twelve twenty twice twin two type typical ugly ultimate unable uncle under unfair unfold union unit united universe unknown unless until up upon upper upset urban urge us use used useful user usual vacation vacuum vague valid valley value van various vary vast vegetable vehicle vendor venture verb version very vessel veteran via victim video view village vine vintage violence violet virtual virus visa vision visit visual vital voice volume vote voyage wage wait wake walk wall want war warm warn wash waste watch water wave way weak wealth weapon wear weather web wedding week weird welcome well west wet whale what wheel when where which while whip whisper white who whole whom whose why wide wife wild will win wind window wine wing winner winter wipe wire wisdom wise wish with within without witness wolf woman wonder wood wool word work world worry worth would wound wrap write writer wrong yard year yell yellow yes yet yield you young your youth zone";
+const W5 = "about above abuse actor acute adapt admit adopt adult after again agent agree ahead alarm album alert alike alive allow alone aloud alpha alter amber amend among amuse anchor anger angle angry ankle apart apple apply apron arena argue arise armor aroma array arrow aside asset attic audio audit avoid awake award aware awful bacon badge baker banjo barely barked barned barren basal basic basin basis basket bathes battle beach beads beagle beamish beaten beauty beaver became bedded beefed begged begun behalf behave behind being belief bellie belong below belted bench bendin bender bended benches benefit berried berry beside bested betters better betting beyond bible bicker bid bidet bided biggie bigger billed binder bio bio bison bitten bitty black blame blank blast blaze bleak blend bless blind blink bliss block blood bloom blown blue blue bluer blush blunt board boast boat boast bobcat bodied body bogged boggy boldest bolero bolted bombed bonnet booted bootee border bore born borrow bossed bottle bottom bough bounce bound bow bow bow bowl boxer brace braid brain branch brand brave bread break breast breath breeze brew brick bride brief bright brine bring broad broke bronze brook broom broth brother brown brush bubble bucket budget buffer buggy build built bulged bulk bulk bullet bunch bundle bunker burden burner burst bush bushed bust busy butler butter button buyer buzzed cabin cable cache cactus cadet cage caged cajole cake calmer calmed camel camera camp cancan cancer candle canvas cap caper capes capital caps captain carbon card cared career careful carpet carrot carry cart carted case cashier casino cast casted castle casual catalog catch caught cause cease cedar ceiling celebrate cellar cent center central century cereal certain chain chair chalk champ chance change chaos chap chapter charge charity charm chart chase chat cheap check cheek cheer cheese chef chest chick chicken chief child chill chip chirp choice choir chord chore chose chosen chorus church cigar cinch circle circus citizen city civil claim class clause clean clear clerk clever click cliff climb clinic clip clock close cloth cloud club clue coach coast coat code coffee coin coke cold collapse collar collect college color comb come comfort comic comma command comment common company compare compass compete complain complete complex compose compound computer concept concern concert conclude condition conduct confess confidence confirm conflict confuse congress connect consent consider consist constant consult contact contain content contest context contract control convert cook cookie cool cop copy cord core cork corn correct cost cottage cotton couch cough could council count county couple courage course court cousin cover crack craft crash crazy cream create credit creek crew crib crime crisis crisp critic crop cross crowd crown crucial cruel cruise crush cry cube cue cult cup cupid cure curious curl current curtain curve cushion custom cut cycle dad daily dairy damage dance danger dare dark dash date daughter dawn day dead deal dear death debate debt decade decide deck declare decline deer defeat defect defend define degree delay delete delight deliver demand demo den deny depart depend deposit depth deputy derive describe desert design desk despite detail detect develop device devote diagram dial dialogue diamond diary dice die diet differ difficult digest digital dimension dinner direct dirt dirty disagree disappear disaster discount discover discuss disease dish disk dismiss display distance distinct district divide doctor does dog dollar domain donate done door dose double doubt down dozen draft drag drain drama draw dream dress drift drink drive drop drown drum drunk dry duck due dull dump dust duty dwell each earl earn earth east easy eat echo edge edit effect effort egg eight either elbow elder elect elegant element elephant elevate eleven elite else embark emerge emit emotion employ empty enable enclose encounter encourage end endless enemy energy enforce engage engine enjoy enough ensure enter entire entry equal equip era erase error escape especially essay essence estate estimate ethics even evening event every evidence evil exact exam examine example exceed except excess exchange excite excuse exercise exhaust exhibit exist exit expand expect expense expert explain explode export expose express extend extra eye face fact factor fail fair faith fall false fame family famous fancy far farm fashion fast fate father fault favor fear feast feather feature fee feed feel fellow fence fever few field fierce fifteen fifth fifty fight figure file fill film final finance find fine finger finish fire firm first fish fit fitness fix flag flame flash flat flavor flee fleet flesh flex flight flip float flood floor flour flow fluent fluid fly focus fog fold folk follow food fool foot for force forecast forest forget form formal former forth fortune forward found four fox frame free freeze frequent fresh friend from front frost fruit fuel full fun function fund funny future gain galaxy gallery game gap garden garlic gas gate gather gave gear gem gender gene general genius genre gentle genuine gesture get ghost giant gift girl give glad glance glass gleam glide glimpse glory glove glow glue goal goat god gold golf gone good gore gorge gossip got govern grab grace grade grain grand grant grape graph grasp grass grateful grave gray great greed green greet grey grief grin grip grit groan groom gross ground group grow grub guard guess guest guide guilt guitar gulf gum gun gust gut guy gym habit hack hail hair half hall halo halt ham hand handle hang hard harm harp hart haste hat hate haul have hawk hay haze head heal heap hear heart heat heaven heavy heed heel held hell help hen herb herd here hero hers hey high hill hint hip hire his hit hobby hold hole holy home hone honk hood hook hope horn horse hose host hot hour house how howl hub huge hum human hump hunt hurt hut ice icon idea idle inch into ion iron isle itch item ivory jacket jade jail jam jar jaw jazz jeans jerk jet job jog join joke joy judge juice jump june junk jury just keen keep kept key kick kid kill kind king kiss kit kite knee knew knit knot know lab lad lady lag lake lamb lamp land lane lap large lark lash last late laugh law lawn lay lazy lead leaf leak lean leap learn lease least leave led left leg lend lens lent less let lid lie life lift like limb lime line link lion lip list lit live load loan lock log lone long look loom loop loose lord lose loss lost lot loud love low luck lump lung lure lurk lush mad made magic mail main make male mall man many map march mare mark mars mart mask mass mast mat match mate math maze me mead meal mean meat meek meet melt memo men mend menu mere mess met metal meter mice mid might mild mile milk mill mind mine mint miss mist mix mode moist mold mole mom monk mood moon moor mop more morn most moth move much mud mug mule mull mum mural muse mush music must mute myth nail name nap nape narrow nasty nation native nature navy near neat neck need needle neglect neighbor neither nerve nest net neutral never new news next nice nick night nine noble nod noise none noon nor norm north nose not note nothing notice notion novel now nude null numb nurse nut oak oar oat oath obey object oblige obtain obvious occasion occupy occur ocean odd off offer officer often oil old olive on once one onion only onto open opera oppose optic option or oral orbit order organ origin other ought ounce our out outer outfit outline output outside oval oven over owe own owner pace pack pact pad page pain paint pair pale palm pan pane panic paper parade parcel parent park part party pass past path patio pattern pause pay peace peach peak pear peas peck peel peer peg pen pencil people pepper per perfect perform perhaps period permit person pet phase phone photo phrase piano pick picnic picture piece pig pigeon pile pilot pin pink pipe pitch pity place plain plan plane planet plant plastic plate play plaza please pledge plot plug plus pocket poem poet point polar police policy pond pool poor pop pope popular pork port pose post pot potato pound pour powder power praise pray prayer precise predict prefer prepare present press pretty prevent price pride priest prime prince print prior prison private prize probable problem proceed process produce profile profit program project promise prompt proof proper property propose protect proud prove provide public pull pulse pump punch pupil purchase pure purple purpose purse push put puzzle quality quantity quarrel quarter queen query quest quick quiet quit quite quota quote rabbit race rack radar radio rail rain raise rally ram range rank rapid rare rate rather ratio raw ray reach read ready real realm rear reason rebel recall recent recipe reckon record red reduce refer reflect reform refuse regard region regret regular rehearse reign rein relate relax relay release relief rely remain remark remedy remember remind remote remove rent repair repeat replace reply report represent require rescue research resemble reserve reset resist resolve resort respect respond rest restore result resume retail retain retire return reveal revenue review reward rice rich ride ridge rifle right rigid ring riot ripe rise risk rival river road roar roast robe rock role roll roof room root rope rose rough round route row royal rub rude rug ruin rule rum run rural rush rust sad safe sail salad sale salt same sand sane sap sat save say scale scan scar scene scent scheme school science scope score scout scrap scream screen screw script sea seal search season seat second secret section sector secure see seed seek seem seen seize select self sell send sense sent series serve set settle seven severe sew sex shade shadow shake shall shame shape share sharp shave she shed sheep sheet shelf shell shift shine ship shirt shock shoe shoot shop shore short shot should shoulder shout show shut shy sick side sigh sight sign silent silk silly silver similar simple since sing single sink sir sister sit site six size skate sketch ski skill skin skirt sky slam sleep slice slide slight slim slip slope slow small smart smell smile smoke smooth snake snap snow so soap soccer social sock soda soft soil solar sold sole solid solve some son song soon sore sort soul sound soup sour south space spare speak special speed spell spend sphere spill spin spirit split spoke sport spot spray spread spring square squeeze stable staff stage stain stair stake stand star stare start state station stay steady steak steal steam steel steep steer stem step stick still sting stir stock stomach stone stood stop store storm story stove straight strange strap straw stream street stress stretch strict strike string strip stroke strong struggle student studio study stuff stupid style subject submit suburb such sudden suffer sugar suggest suit sum summer sun super support suppose supreme sure surface surge surprise surround survey survive suspect sustain swallow swear sweat sweep sweet swell swift swim swing switch symbol symptom system table tackle tail take tale talk tall tank tap tape target task taste tax tea teach team tear tech tell temper temple ten tend tennis tent term test text than thank that the their them then there these they thick thief thin thing think third this thorough those though thought thousand threat three throat through throw thumb thus ticket tide tie tight time tin tiny tip tire title to today toe together toilet token told tomato tomorrow ton tone tongue tonight too tool tooth top topic toss total touch tough tour toward tower town toy trace track trade traffic trail train transfer transform translate transport travel tray tread treasure treat tree trend trial tribe trick tried trip troops trouble truck true trust truth try tube tune tunnel turn twelve twenty twice twin two type typical ugly ultimate unable uncle under unfair unfold union unit united universe unknown unless until up upon upper upset urban urge us use used useful user usual vacation vacuum vague valid valley value van various vary vast vegetable vehicle vendor venture verb version very vessel veteran via victim video view village vine vintage violence violet virtual virus visa vision visit visual vital voice volume vote voyage wage wait wake walk wall want war warm warn wash waste watch water wave way weak wealth weapon wear weather web wedding week weird welcome well west wet whale what wheel when where which while whip whisper white who whole whom whose why wide wife wild will win wind window wine wing winner winter wipe wire wisdom wise wish with within without witness wolf woman wonder wood wool word work world worry worth would wound wrap write writer wrong yard year yell yellow yes yet yield you young your youth zone";
+const W6 = "absent absorb accent accept access accuse across action active actual advice advise affair affect afford afraid agency agenda agent agree ahead alarm album alert alike alive allow almost alone aloud alpha alter always amber amend amount amuse anchor ancient anger angle angry animal ankle annual another answer anthem antique anxiety apart apology appeal appear apple apply appoint approve apron arcade arch area arena argue arise armor army around arrange arrest arrive arrow art artist ashamed aside ask asleep aspect assess asset assign assist assume assure athlete atlas attach attack attain attempt attend attract auction audio audit august aunt author autumn avenue average avoid awake award aware awful awkward axis bacon badge baker balance ball ballad ban bandage bank banner barber bare bargain barn barrier base basic basket bath battle bay beach beam bean bear beast beat beauty beaver became because become bed bedded beef beer before beggar begin begun behalf behave behind being belief bell belong below belt bench bend benefit berried berry beside best bet better betting beyond bible bicker bid big bill binder biology bird birth bit bite bitter black blade blame blank blast blaze bleak blend bless blind blink bliss block blood bloom blown blue bluer blush blunt board boast boat bobcat body bogged boggy boldest bolero bolted bombed bonnet booted bootee border bore born borrow bossed bottle bottom bough bounce bound bow bowl boxer brace braid brain branch brand brave bread break breast breath breeze brew brick bride brief bright brine bring broad broke bronze brook broom broth brother brown brush bubble bucket budget buffer buggy build built bulged bulk bullet bunch bundle bunker burden burner burst bush bushed bust busy butler butter button buyer buzzed cabin cable cache cactus cadet cage caged cajole cake calmer calmed camel camera camp cancan cancer candle canvas cap caper capital caps captain carbon card cared career careful carpet carrot carry cart case cashier casino cast castle casual catalog catch caught cause cease cedar ceiling cellar cent center central century cereal certain chain chair chalk champ chance change chaos chap chapter charge charity charm chart chase chat cheap check cheek cheer cheese chef chest chick chicken chief child chill chip chirp choice choir chord chore chose chosen chorus church cigar cinch circle circus citizen city civil claim class clause clean clear clerk clever click cliff climb clinic clip clock close cloth cloud club clue coach coast coat code coffee coin coke cold collar collect college color comb come comfort comic comma command comment common company compare compass compete complain complete complex compose compound computer concept concern concert conclude condition conduct confess confidence confirm conflict confuse congress connect consent consider consist constant consult contact contain content contest context contract control convert cook cookie cool cop copy cord core cork corn correct cost cottage cotton couch cough could council count county couple courage course court cousin cover crack craft crash crazy cream create credit creek crew crib crime crisis crisp critic crop cross crowd crown crucial cruel cruise crush cry cube cue cult cup cupid cure curious curl current curtain curve cushion custom cut cycle daily dairy damage dance danger dare dark dash date daughter dawn day dead deal dear death debate debt decade decide deck declare decline deer defeat defect defend define degree delay delete delight deliver demand demo den deny depart depend deposit depth deputy derive describe desert design desk despite detail detect develop device devote diagram dial dialogue diamond diary dice die diet differ difficult digest digital dinner direct dirt dirty disagree disappear disaster discount discover discuss disease dish disk dismiss display distance distinct district divide doctor does dog dollar domain donate done door dose double doubt down dozen draft drag drain drama draw dream dress drift drink drive drop drown drum drunk dry duck due dull dump dust duty dwell each earl earn earth east easy eat echo edge edit effect effort egg eight either elbow elder elect elegant element elephant elevate eleven elite else embark emerge emit emotion employ empty enable enclose encounter encourage end endless enemy energy enforce engage engine enjoy enough ensure enter entire entry equal equip era erase error escape especially essay essence estate estimate ethics even evening event every evidence evil exact exam examine example exceed except excess exchange excite excuse exercise exhaust exhibit exist exit expand expect expense expert explain explode export expose express extend extra eye face fact factor fail fair faith fall false fame family famous fancy far farm fashion fast fate father fault favor fear feast feather feature fee feed feel fellow fence fever few field fierce fifteen fifth fifty fight figure file fill film final finance find fine finger finish fire firm first fish fit fitness fix flag flame flash flat flavor flee fleet flesh flex flight flip float flood floor flour flow fluent fluid fly focus fog fold folk follow food fool foot for force forecast forest forget form formal former forth fortune forward found four fox frame free freeze frequent fresh friend from front frost fruit fuel full fun function fund funny future gain galaxy gallery game gap garden garlic gas gate gather gave gear gem gender gene general genius genre gentle genuine gesture get ghost giant gift girl give glad glance glass gleam glide glimpse glory glove glow glue goal goat god gold golf gone good gore gorge gossip got govern grab grace grade grain grand grant grape graph grasp grass grateful grave gray great greed green greet grey grief grin grip grit groan groom gross ground group grow grub guard guess guest guide guilt guitar gulf gum gun gust gut guy gym habit hack hail hair half hall halo halt ham hand handle hang hard harm harp hart haste hat hate haul have hawk hay haze head heal heap hear heart heat heaven heavy heed heel held hell help hen herb herd here hero hers hey high hill hint hip hire his hit hobby hold hole holy home hone honk hood hook hope horn horse hose host hot hour house how howl hub huge hum human hump hunt hurt hut ice icon idea idle inch into ion iron isle itch item ivory jacket jade jail jam jar jaw jazz jeans jerk jet job jog join joke joy judge juice jump june junk jury just keen keep kept key kick kid kill kind king kiss kit kite knee knew knit knot know lab lad lady lag lake lamb lamp land lane lap large lark lash last late laugh law lawn lay lazy lead leaf leak lean leap learn lease least leave led left leg lend lens lent less let lid lie life lift like limb lime line link lion lip list lit live load loan lock log lone long look loom loop loose lord lose loss lost lot loud love low luck lump lung lure lurk lush mad made magic mail main make male mall man many map march mare mark mars mart mask mass mast mat match mate math maze me mead meal mean meat meek meet melt memo men mend menu mere mess met metal meter mice mid might mild mile milk mill mind mine mint miss mist mix mode moist mold mole mom monk mood moon moor mop more morn most moth move much mud mug mule mull mum mural muse mush music must mute myth nail name nap nape narrow nasty nation native nature navy near neat neck need needle neglect neighbor neither nerve nest net neutral never new news next nice nick night nine noble nod noise none noon nor norm north nose not note nothing notice notion novel now nude null numb nurse nut oak oar oat oath obey object oblige obtain obvious occasion occupy occur ocean odd off offer officer often oil old olive on once one onion only onto open opera oppose optic option or oral orbit order organ origin other ought ounce our out outer outfit outline output outside oval oven over owe own owner pace pack pact pad page pain paint pair pale palm pan pane panic paper parade parcel parent park part party pass past path patio pattern pause pay peace peach peak pear peas peck peel peer peg pen pencil people pepper per perfect perform perhaps period permit person pet phase phone photo phrase piano pick picnic picture piece pig pigeon pile pilot pin pink pipe pitch pity place plain plan plane planet plant plastic plate play plaza please pledge plot plug plus pocket poem poet point polar police policy pond pool poor pop pope popular pork port pose post pot potato pound pour powder power praise pray prayer precise predict prefer prepare present press pretty prevent price pride priest prime prince print prior prison private prize probable problem proceed process produce profile profit program project promise prompt proof proper property propose protect proud prove provide public pull pulse pump punch pupil purchase pure purple purpose purse push put puzzle quality quantity quarrel quarter queen query quest quick quiet quit quite quota quote rabbit race rack radar radio rail rain raise rally ram range rank rapid rare rate rather ratio raw ray reach read ready real realm rear reason rebel recall recent recipe reckon record red reduce refer reflect reform refuse regard region regret regular rehearse reign rein relate relax relay release relief rely remain remark remedy remember remind remote remove rent repair repeat replace reply report represent require rescue research resemble reserve reset resist resolve resort respect respond rest restore result resume retail retain retire return reveal revenue review reward rice rich ride ridge rifle right rigid ring riot ripe rise risk rival river road roar roast robe rock role roll roof room root rope rose rough round route row royal rub rude rug ruin rule rum run rural rush rust sad safe sail salad sale salt same sand sane sap sat save say scale scan scar scene scent scheme school science scope score scout scrap scream screen screw script sea seal search season seat second secret section sector secure see seed seek seem seen seize select self sell send sense sent series serve set settle seven severe sew sex shade shadow shake shall shame shape share sharp shave she shed sheep sheet shelf shell shift shine ship shirt shock shoe shoot shop shore short shot should shoulder shout show shut shy sick side sigh sight sign silent silk silly silver similar simple since sing single sink sir sister sit site six size skate sketch ski skill skin skirt sky slam sleep slice slide slight slim slip slope slow small smart smell smile smoke smooth snake snap snow so soap soccer social sock soda soft soil solar sold sole solid solve some son song soon sore sort soul sound soup sour south space spare speak special speed spell spend sphere spill spin spirit split spoke sport spot spray spread spring square squeeze stable staff stage stain stair stake stand star stare start state station stay steady steak steal steam steel steep steer stem step stick still sting stir stock stomach stone stood stop store storm story stove straight strange strap straw stream street stress stretch strict strike string strip stroke strong struggle student studio study stuff stupid style subject submit suburb such sudden suffer sugar suggest suit sum summer sun super support suppose supreme sure surface surge surprise surround survey survive suspect sustain swallow swear sweat sweep sweet swell swift swim swing switch symbol symptom system table tackle tail take tale talk tall tank tap tape target task taste tax tea teach team tear tech tell temper temple ten tend tennis tent term test text than thank that the their them then there these they thick thief thin thing think third this thorough those though thought thousand threat three throat through throw thumb thus ticket tide tie tight time tin tiny tip tire title to today toe together toilet token told tomato tomorrow ton tone tongue tonight too tool tooth top topic toss total touch tough tour toward tower town toy trace track trade traffic trail train transfer transform translate transport travel tray tread treasure treat tree trend trial tribe trick tried trip troops trouble truck true trust truth try tube tune tunnel turn twelve twenty twice twin two type typical ugly ultimate unable uncle under unfair unfold union unit united universe unknown unless until up upon upper upset urban urge us use used useful user usual vacation vacuum vague valid valley value van various vary vast vegetable vehicle vendor venture verb version very vessel veteran via victim video view village vine vintage violence violet virtual virus visa vision visit visual vital voice volume vote voyage wage wait wake walk wall want war warm warn wash waste watch water wave way weak wealth weapon wear weather web wedding week weird welcome well west wet whale what wheel when where which while whip whisper white who whole whom whose why wide wife wild will win wind window wine wing winner winter wipe wire wisdom wise wish with within without witness wolf woman wonder wood wool word work world worry worth would wound wrap write writer wrong yard year yell yellow yes yet yield you young your youth zone";
+const W7 = "ability absence academy account achieve acquire actress actually address advance adviser against airline airport alarming album alchemy alerted aligned alike alive alleged alley allow almost alone aloud alphabet already also alter amateur amazing ambition ambulance amount analyse analysis ancient anger angle angry animal announce annual another answer anthem anxiety apart apology appeal appear apple apply appoint approve apron arcade arch area arena argue arise armor army around arrange arrest arrive arrow art artist ashamed aside ask asleep aspect assess asset assign assist assume assure athlete atlas attach attack attain attempt attend attract auction audio audit august aunt author autumn avenue average avoid awake award aware awful awkward axis bacon badge baker balance ball ballad ban bandage bank banner barber bare bargain barn barrier base basic basket bath battle bay beach beam bean bear beast beat beauty beaver became because become bed beef beer before beggar begin begun behalf behave behind being belief bell belong below belt bench bend benefit berried berry beside best bet better betting beyond bible bicker bid big bill binder biology bird birth bit bite bitter black blade blame blank blast blaze bleak blend bless blind blink bliss block blood bloom blown blue bluer blush blunt board boast boat bobcat body bogged boggy boldest bolero bolted bombed bonnet booted bootee border bore born borrow bossed bottle bottom bough bounce bound bow bowl boxer brace braid brain branch brand brave bread break breast breath breeze brew brick bride brief bright brine bring broad broke bronze brook broom broth brother brown brush bubble bucket budget buffer buggy build built bulged bulk bullet bunch bundle bunker burden burner burst bush bushed bust busy butler butter button buyer buzzed cabin cable cache cactus cadet cage caged cajole cake calmer calmed camel camera camp cancan cancer candle canvas cap caper capital caps captain carbon card cared career careful carpet carrot carry cart case cashier casino cast castle casual catalog catch caught cause cease cedar ceiling cellar cent center central century cereal certain chain chair chalk champ chance change chaos chap chapter charge charity charm chart chase chat cheap check cheek cheer cheese chef chest chick chicken chief child chill chip chirp choice choir chord chore chose chosen chorus church cigar cinch circle circus citizen city civil claim class clause clean clear clerk clever click cliff climb clinic clip clock close cloth cloud club clue coach coast coat code coffee coin coke cold collar collect college color comb come comfort comic comma command comment common company compare compass compete complain complete complex compose compound computer concept concern concert conclude condition conduct confess confidence confirm conflict confuse congress connect consent consider consist constant consult contact contain content contest context contract control convert cook cookie cool cop copy cord core cork corn correct cost cottage cotton couch cough could council count county couple courage course court cousin cover crack craft crash crazy cream create credit creek crew crib crime crisis crisp critic crop cross crowd crown crucial cruel cruise crush cry cube cue cult cup cupid cure curious curl current curtain curve cushion custom cut cycle daily dairy damage dance danger dare dark dash date daughter dawn day dead deal dear death debate debt decade decide deck declare decline deer defeat defect defend define degree delay delete delight deliver demand demo den deny depart depend deposit depth deputy derive describe desert design desk despite detail detect develop device devote diagram dial dialogue diamond diary dice die diet differ difficult digest digital dinner direct dirt dirty disagree disappear disaster discount discover discuss disease dish disk dismiss display distance distinct district divide doctor does dog dollar domain donate done door dose double doubt down dozen draft drag drain drama draw dream dress drift drink drive drop drown drum drunk dry duck due dull dump dust duty dwell each earl earn earth east easy eat echo edge edit effect effort egg eight either elbow elder elect elegant element elephant elevate eleven elite else embark emerge emit emotion employ empty enable enclose encounter encourage end endless enemy energy enforce engage engine enjoy enough ensure enter entire entry equal equip era erase error escape especially essay essence estate estimate ethics even evening event every evidence evil exact exam examine example exceed except excess exchange excite excuse exercise exhaust exhibit exist exit expand expect expense expert explain explode export expose express extend extra eye face fact factor fail fair faith fall false fame family famous fancy far farm fashion fast fate father fault favor fear feast feather feature fee feed feel fellow fence fever few field fierce fifteen fifth fifty fight figure file fill film final finance find fine finger finish fire firm first fish fit fitness fix flag flame flash flat flavor flee fleet flesh flex flight flip float flood floor flour flow fluent fluid fly focus fog fold folk follow food fool foot for force forecast forest forget form formal former forth fortune forward found four fox frame free freeze frequent fresh friend from front frost fruit fuel full fun function fund funny future gain galaxy gallery game gap garden garlic gas gate gather gave gear gem gender gene general genius genre gentle genuine gesture get ghost giant gift girl give glad glance glass gleam glide glimpse glory glove glow glue goal goat god gold golf gone good gore gorge gossip got govern grab grace grade grain grand grant grape graph grasp grass grateful grave gray great greed green greet grey grief grin grip grit groan groom gross ground group grow grub guard guess guest guide guilt guitar gulf gum gun gust gut guy gym habit hack hail hair half hall halo halt ham hand handle hang hard harm harp hart haste hat hate haul have hawk hay haze head heal heap hear heart heat heaven heavy heed heel held hell help hen herb herd here hero hers hey high hill hint hip hire his hit hobby hold hole holy home hone honk hood hook hope horn horse hose host hot hour house how howl hub huge hum human hump hunt hurt hut ice icon idea idle inch into ion iron isle itch item ivory jacket jade jail jam jar jaw jazz jeans jerk jet job jog join joke joy judge juice jump june junk jury just keen keep kept key kick kid kill kind king kiss kit kite knee knew knit knot know lab lad lady lag lake lamb lamp land lane lap large lark lash last late laugh law lawn lay lazy lead leaf leak lean leap learn lease least leave led left leg lend lens lent less let lid lie life lift like limb lime line link lion lip list lit live load loan lock log lone long look loom loop loose lord lose loss lost lot loud love low luck lump lung lure lurk lush mad made magic mail main make male mall man many map march mare mark mars mart mask mass mast mat match mate math maze me mead meal mean meat meek meet melt memo men mend menu mere mess met metal meter mice mid might mild mile milk mill mind mine mint miss mist mix mode moist mold mole mom monk mood moon moor mop more morn most moth move much mud mug mule mull mum mural muse mush music must mute myth nail name nap nape narrow nasty nation native nature navy near neat neck need needle neglect neighbor neither nerve nest net neutral never new news next nice nick night nine noble nod noise none noon nor norm north nose not note nothing notice notion novel now nude null numb nurse nut oak oar oat oath obey object oblige obtain obvious occasion occupy occur ocean odd off offer officer often oil old olive on once one onion only onto open opera oppose optic option or oral orbit order organ origin other ought ounce our out outer outfit outline output outside oval oven over owe own owner pace pack pact pad page pain paint pair pale palm pan pane panic paper parade parcel parent park part party pass past path patio pattern pause pay peace peach peak pear peas peck peel peer peg pen pencil people pepper per perfect perform perhaps period permit person pet phase phone photo phrase piano pick picnic picture piece pig pigeon pile pilot pin pink pipe pitch pity place plain plan plane planet plant plastic plate play plaza please pledge plot plug plus pocket poem poet point polar police policy pond pool poor pop pope popular pork port pose post pot potato pound pour powder power praise pray prayer precise predict prefer prepare present press pretty prevent price pride priest prime prince print prior prison private prize probable problem proceed process produce profile profit program project promise prompt proof proper property propose protect proud prove provide public pull pulse pump punch pupil purchase pure purple purpose purse push put puzzle quality quantity quarrel quarter queen query quest quick quiet quit quite quota quote rabbit race rack radar radio rail rain raise rally ram range rank rapid rare rate rather ratio raw ray reach read ready real realm rear reason rebel recall recent recipe reckon record red reduce refer reflect reform refuse regard region regret regular rehearse reign rein relate relax relay release relief rely remain remark remedy remember remind remote remove rent repair repeat replace reply report represent require rescue research resemble reserve reset resist resolve resort respect respond rest restore result resume retail retain retire return reveal revenue review reward rice rich ride ridge rifle right rigid ring riot ripe rise risk rival river road roar roast robe rock role roll roof room root rope rose rough round route row royal rub rude rug ruin rule rum run rural rush rust sad safe sail salad sale salt same sand sane sap sat save say scale scan scar scene scent scheme school science scope score scout scrap scream screen screw script sea seal search season seat second secret section sector secure see seed seek seem seen seize select self sell send sense sent series serve set settle seven severe sew sex shade shadow shake shall shame shape share sharp shave she shed sheep sheet shelf shell shift shine ship shirt shock shoe shoot shop shore short shot should shoulder shout show shut shy sick side sigh sight sign silent silk silly silver similar simple since sing single sink sir sister sit site six size skate sketch ski skill skin skirt sky slam sleep slice slide slight slim slip slope slow small smart smell smile smoke smooth snake snap snow so soap soccer social sock soda soft soil solar sold sole solid solve some son song soon sore sort soul sound soup sour south space spare speak special speed spell spend sphere spill spin spirit split spoke sport spot spray spread spring square squeeze stable staff stage stain stair stake stand star stare start state station stay steady steak steal steam steel steep steer stem step stick still sting stir stock stomach stone stood stop store storm story stove straight strange strap straw stream street stress stretch strict strike string strip stroke strong struggle student studio study stuff stupid style subject submit suburb such sudden suffer sugar suggest suit sum summer sun super support suppose supreme sure surface surge surprise surround survey survive suspect sustain swallow swear sweat sweep sweet swell swift swim swing switch symbol symptom system table tackle tail take tale talk tall tank tap tape target task taste tax tea teach team tear tech tell temper temple ten tend tennis tent term test text than thank that the their them then there these they thick thief thin thing think third this thorough those though thought thousand threat three throat through throw thumb thus ticket tide tie tight time tin tiny tip tire title to today toe together toilet token told tomato tomorrow ton tone tongue tonight too tool tooth top topic toss total touch tough tour toward tower town toy trace track trade traffic trail train transfer transform translate transport travel tray tread treasure treat tree trend trial tribe trick tried trip troops trouble truck true trust truth try tube tune tunnel turn twelve twenty twice twin two type typical ugly ultimate unable uncle under unfair unfold union unit united universe unknown unless until up upon upper upset urban urge us use used useful user usual vacation vacuum vague valid valley value van various vary vast vegetable vehicle vendor venture verb version very vessel veteran via victim video view village vine vintage violence violet virtual virus visa vision visit visual vital voice volume vote voyage wage wait wake walk wall want war warm warn wash waste watch water wave way weak wealth weapon wear weather web wedding week weird welcome well west wet whale what wheel when where which while whip whisper white who whole whom whose why wide wife wild will win wind window wine wing winner winter wipe wire wisdom wise wish with within without witness wolf woman wonder wood wool word work world worry worth would wound wrap write writer wrong yard year yell yellow yes yet yield you young your youth zone";
+
+/* Build the dictionary: split, lowercase, dedupe, filter by exact length. */
+function buildList(raw, len){
+  return [...new Set(raw.toLowerCase().split(/\s+/).filter(w => w.length === len))];
+}
+const WORDS = [...buildList(W3,3), ...buildList(W4,4), ...buildList(W5,5), ...buildList(W6,6), ...buildList(W7,7)];
+const WORD_SET = new Set(WORDS);
+const SEVEN = WORDS.filter(w => w.length === 7);
+const BASE_POINTS = {3:10, 4:20, 5:35, 6:55, 7:80};
+
+/* ------------------------------------------------------------------
+   Game state
+------------------------------------------------------------------ */
+const GAME_SECONDS = 90;
+const $ = id => document.getElementById(id);
+const rackEl = $("rack"), wordBox = $("wordBox"), msgEl = $("msg"),
+      scoreVal = $("scoreVal"), timeVal = $("timeVal"), streakVal = $("streakVal"),
+      bestVal = $("bestVal"), timeBar = $("timeBar"), foundEl = $("found"),
+      foundCount = $("foundCount"), hintCount = $("hintCount");
+
+let rack = [];            // [{ch, used}]
+let picked = [];          // indices into rack, in pick order
+let found = new Set();
+let score = 0, streak = 0, bestStreak = 0, timeLeft = GAME_SECONDS;
+let hintsLeft = 3, attempts = 0, correct = 0;
+let longest = "", bestWord = "", bestWordPts = 0;
+let timer = null, playing = false, soundOn = true;
+let high = +(localStorage.getItem("letterRushHigh") || 0);
+bestVal.textContent = high;
+$("menuHigh").textContent = high;
+
+function countsOf(letters){
+  const c = {};
+  for (const ch of letters) c[ch] = (c[ch] || 0) + 1;
+  return c;
+}
+function formable(word, counts){
+  const need = countsOf(word);
+  for (const ch in need) if ((counts[ch] || 0) < need[ch]) return false;
+  return true;
+}
+function rackCounts(){ return countsOf(rack.map(t => t.ch)); }
+function formableWords(){
+  const rc = rackCounts();
+  return WORDS.filter(w => !found.has(w) && formable(w, rc));
+}
+function newRack(){
+  // Rack = letters of a random 7-letter word, shuffled: a bingo always exists.
+  for (let tries = 0; tries < 60; tries++){
+    const w = SEVEN[Math.floor(Math.random() * SEVEN.length)];
+    const letters = w.split("").sort(() => Math.random() - 0.5);
+    const rc = countsOf(letters);
+    const n = WORDS.filter(x => formable(x, rc)).length;
+    if (n >= 12){ rack = letters.map(ch => ({ch, used:false})); picked = []; renderRack(); return; }
+  }
+  const w = SEVEN[Math.floor(Math.random() * SEVEN.length)];
+  rack = w.split("").sort(() => Math.random() - 0.5).map(ch => ({ch, used:false}));
+  picked = []; renderRack();
+}
+
+/* ------------------------------------------------------------------
+   Rendering
+------------------------------------------------------------------ */
+function renderRack(){
+  rackEl.innerHTML = "";
+  rack.forEach((t, i) => {
+    const d = document.createElement("div");
+    d.className = "tile" + (t.used ? " used" : "");
+    d.textContent = t.ch.toUpperCase();
+    d.addEventListener("click", () => pickTile(i));
+    rackEl.appendChild(d);
+  });
+}
+function renderWord(){
+  if (!picked.length){
+    wordBox.textContent = "Type or tap letters to build a word…";
+    wordBox.classList.add("empty");
+  } else {
+    wordBox.classList.remove("empty");
+    wordBox.textContent = picked.map(i => rack[i].ch).join("").toUpperCase();
+  }
+}
+function renderFound(){
+  foundEl.innerHTML = "";
+  foundCount.textContent = found.size;
+  [...found].sort((a,b) => b.length - a.length || a.localeCompare(b)).forEach(w => {
+    const s = document.createElement("span");
+    s.className = "found-word" + (w.length === 7 ? " bingo" : "");
+    s.textContent = w.toUpperCase();
+    foundEl.appendChild(s);
+  });
+}
+function setMsg(text, cls){
+  msgEl.textContent = text;
+  msgEl.className = cls || "";
+}
+function floatText(text, gold){
+  const layer = $("floatLayer");
+  const el = document.createElement("div");
+  el.className = "float" + (gold ? " gold" : "");
+  el.textContent = text;
+  const r = wordBox.getBoundingClientRect();
+  el.style.left = (r.left + r.width / 2 - 30 + (Math.random()*40 - 20)) + "px";
+  el.style.top = (r.top - 10) + "px";
+  layer.appendChild(el);
+  setTimeout(() => el.remove(), 1150);
+}
+
+/* ------------------------------------------------------------------
+   Sound (tiny WebAudio blips, no assets)
+------------------------------------------------------------------ */
+let audioCtx = null;
+function beep(freq, dur, type){
+  if (!soundOn) return;
+  try{
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || "sine"; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.12, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + dur);
+  }catch(e){ /* audio unavailable: play silently */ }
+}
+
+/* ------------------------------------------------------------------
+   Input
+------------------------------------------------------------------ */
+function currentWord(){ return picked.map(i => rack[i].ch).join(""); }
+function pickTile(i){
+  if (!playing || rack[i].used) return;
+  rack[i].used = true; picked.push(i);
+  renderRack(); renderWord();
+  const tiles = rackEl.children;
+  if (tiles[i]) tiles[i].classList.add("pop");
+  beep(520 + picked.length * 60, 0.06, "triangle");
+}
+function pickLetter(ch){
+  if (!playing) return;
+  const i = rack.findIndex(t => !t.used && t.ch === ch);
+  if (i >= 0) pickTile(i);
+}
+function undoLetter(){
+  if (!picked.length) return;
+  const i = picked.pop();
+  rack[i].used = false;
+  renderRack(); renderWord();
+}
+function clearWord(){
+  picked.forEach(i => rack[i].used = false);
+  picked = [];
+  renderRack(); renderWord();
+}
+function submitWord(){
+  if (!playing) return;
+  const w = currentWord();
+  if (w.length < 3){ setMsg("Too short — words need at least 3 letters.", "bad"); shake(); return; }
+  attempts++;
+  if (found.has(w)){ setMsg("Already found “" + w.toUpperCase() + "” — try another!", "bad"); fail(); return; }
+  if (!WORD_SET.has(w)){ setMsg("“" + w.toUpperCase() + "” isn’t in the dictionary.", "bad"); fail(); return; }
+  // Valid!
+  correct++;
+  found.add(w);
+  const mult = 1 + Math.min(streak, 10) * 0.1;
+  let pts = Math.round(BASE_POINTS[w.length] * mult);
+  const bingo = w.length === 7;
+  if (bingo) pts += 50;
+  score += pts;
+  streak++;
+  bestStreak = Math.max(bestStreak, streak);
+  if (w.length > longest.length) longest = w;
+  if (pts > bestWordPts){ bestWordPts = pts; bestWord = w; }
+  scoreVal.textContent = score;
+  streakVal.textContent = "×" + (1 + Math.min(streak, 10) * 0.1).toFixed(1);
+  renderFound();
+  wordBox.classList.remove("good"); void wordBox.offsetWidth; wordBox.classList.add("good");
+  floatText("+" + pts, bingo);
+  if (bingo){
+    setMsg("🎉 BINGO! All 7 letters — +50 bonus, +5 seconds, fresh rack!", "ok");
+    beep(880, .18, "sine"); setTimeout(() => beep(1320, .22, "sine"), 120);
+    timeLeft = Math.min(timeLeft + 5, 99);
+    updateTime();
+    newRack();
+  } else {
+    setMsg("Nice! “" + w.toUpperCase() + "” +" + pts + (streak > 1 ? "  •  streak ×" + (1 + Math.min(streak,10)*0.1).toFixed(1) : ""), "ok");
+    beep(660 + Math.min(streak, 8) * 40, .09, "sine");
+    clearWord();
+  }
+  renderWord();
+}
+function fail(){
+  streak = 0;
+  streakVal.textContent = "×1.0";
+  shake();
+  beep(180, .15, "sawtooth");
+  clearWord();
+}
+function shake(){
+  wordBox.classList.remove("shake"); void wordBox.offsetWidth; wordBox.classList.add("shake");
+}
+function shuffleRack(){
+  if (!playing) return;
+  const usedSet = new Set(picked);
+  const free = rack.map((t,i) => ({t, i})).filter(x => !usedSet.has(x.i));
+  const letters = free.map(x => x.t.ch).sort(() => Math.random() - 0.5);
+  free.forEach((x, k) => rack[x.i].ch = letters[k]);
+  renderRack();
+  beep(440, .06, "triangle");
+}
+function useHint(){
+  if (!playing || hintsLeft <= 0) return;
+  const options = formableWords().filter(w => w.length >= 4);
+  if (!options.length){ setMsg("No more words to find in this rack!", "info"); return; }
+  hintsLeft--;
+  hintCount.textContent = hintsLeft;
+  if (hintsLeft === 0) $("hintBtn").disabled = true;
+  const w = options[Math.floor(Math.random() * options.length)];
+  setMsg("💡 Hint: a " + w.length + "-letter word starts with “" + w[0].toUpperCase() + "”…", "info");
+  beep(990, .1, "sine");
+}
+
+/* ------------------------------------------------------------------
+   Timer / game flow
+------------------------------------------------------------------ */
+function updateTime(){
+  timeVal.textContent = timeLeft;
+  timeBar.style.width = (timeLeft / GAME_SECONDS * 100) + "%";
+  timeVal.classList.toggle("low", timeLeft <= 10);
+}
+function startGame(){
+  score = 0; streak = 0; bestStreak = 0; timeLeft = GAME_SECONDS;
+  hintsLeft = 3; attempts = 0; correct = 0;
+  longest = ""; bestWord = ""; bestWordPts = 0;
+  found = new Set(); picked = [];
+  scoreVal.textContent = "0";
+  streakVal.textContent = "×1.0";
+  hintCount.textContent = "3";
+  $("hintBtn").disabled = false;
+  setMsg("");
+  renderFound(); renderWord(); updateTime();
+  newRack();
+  playing = true;
+  $("startOverlay").classList.add("hidden");
+  $("overOverlay").classList.add("hidden");
+  clearInterval(timer);
+  timer = setInterval(() => {
+    timeLeft--;
+    updateTime();
+    if (timeLeft <= 5 && timeLeft > 0) beep(1200, .05, "square");
+    if (timeLeft <= 0) endGame();
+  }, 1000);
+}
+function endGame(){
+  playing = false;
+  clearInterval(timer);
+  beep(523, .15, "sine"); setTimeout(() => beep(392, .2, "sine"), 150); setTimeout(() => beep(330, .3, "sine"), 320);
+  $("finalScore").textContent = score;
+  $("finalWords").textContent = found.size;
+  $("finalLongest").textContent = longest ? longest.toUpperCase() : "—";
+  $("finalBest").textContent = bestWord ? bestWord.toUpperCase() + " (+" + bestWordPts + ")" : "—";
+  $("finalAcc").textContent = attempts ? Math.round(correct / attempts * 100) + "%" : "—";
+  const v = $("verdict");
+  if (score >= 400) v.textContent = "🏆 Word wizard! That rack never stood a chance.";
+  else if (score >= 250) v.textContent = "🔥 Sharp! Your vocabulary is doing heavy lifting.";
+  else if (score >= 120) v.textContent = "👍 Solid run — a few more long words and you’re flying.";
+  else v.textContent = "🌱 Warm-up done. Long words + streaks are where the points live.";
+  if (score > high){
+    high = score;
+    localStorage.setItem("letterRushHigh", String(high));
+    bestVal.textContent = high;
+    $("newHigh").textContent = "★ New high score! ★";
+  } else {
+    $("newHigh").textContent = "";
+  }
+  $("overOverlay").classList.remove("hidden");
+}
+
+/* ------------------------------------------------------------------
+   Events
+------------------------------------------------------------------ */
+$("submitBtn").addEventListener("click", submitWord);
+$("clearBtn").addEventListener("click", () => { clearWord(); });
+$("shuffleBtn").addEventListener("click", shuffleRack);
+$("hintBtn").addEventListener("click", useHint);
+$("startBtn").addEventListener("click", startGame);
+$("againBtn").addEventListener("click", startGame);
+$("soundBtn").addEventListener("click", () => {
+  soundOn = !soundOn;
+  $("soundBtn").textContent = soundOn ? "🔊" : "🔇";
+});
+document.addEventListener("keydown", e => {
+  if (!$("startOverlay").classList.contains("hidden") || !$("overOverlay").classList.contains("hidden")){
+    if (e.key === "Enter"){ startGame(); }
+    return;
+  }
+  if (!playing) return;
+  if (e.key === "Enter") submitWord();
+  else if (e.key === "Backspace"){ e.preventDefault(); undoLetter(); }
+  else if (e.key === "Escape") clearWord();
+  else if (/^[a-zA-Z]$/.test(e.key)) pickLetter(e.key.toLowerCase());
+});
+// Practice rack behind the start screen so the game looks alive instantly.
+newRack();
+renderWord();
+</script>
+</body>
+</html>
