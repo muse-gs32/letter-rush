@@ -5,10 +5,11 @@
 [![reward](https://make.fun/badge/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01/muse-gs32/letter-rush/reward.svg)](https://make.fun/bounty/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01?utm_source=github&utm_medium=readme&utm_campaign=u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01)
 
 A small, complete word game you can play in the browser. No account, no
-network, no build step: just open `index.html` (or serve the folder) and play.
+network, no build step: just open `game/index.html` (or serve the `game/`
+folder) and play.
 
-**Play it:** open `index.html` in any modern browser, or run
-`python3 -m http.server` in this folder and visit `http://localhost:8000`.
+**Play it:** open `game/index.html` in any modern browser, or run
+`node serve.ts` in this folder and visit `http://localhost:8080`.
 
 ## The game
 
@@ -51,8 +52,13 @@ hunt, and a new high score to beat.
 
 ## Files
 
-- `index.html` — the whole game (HTML + CSS + JS + 2,413-word dictionary),
+- `game/index.html` — the whole game (HTML + CSS + JS + 2,413-word dictionary),
   zero dependencies, works offline.
+- `main.ts` — the hand-in program: copies `game/` and `screenshots/` to
+  `/output` and writes `/output/dossier.json` (run with `MAKEFUN_OUTPUT_DIR=out node main.ts`).
+- `serve.ts` — tiny static server for local play (`node serve.ts`, port 8080).
+- `screenshots/` — 3 real renders: title, mid-game, game over.
+- `vendor/makefun-game.ts` — the dossier library, unchanged from the bounty kit.
 - `LICENSE` — MIT.
 
 Built for the make.fun bounty
